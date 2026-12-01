@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  goreleaser:
+    runs-on: debian-13
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: https://github.com/actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.mod
+
+      - name: Validate
+        run: |
+          test -z "$(gofmt -l .)"
+          go mod tidy -diff
+          make check
+
+      - name: Prepare Gitea GoReleaser configuration
+        run: |
+          cp .goreleaser.yaml "$RUNNER_TEMP/goreleaser-gitea.yaml"
+          cat >> "$RUNNER_TEMP/goreleaser-gitea.yaml" <<'CONFIG'
+
+          gitea_urls:
+            api: '{{ .Env.GITEA_API_URL }}'
+            download: '{{ .Env.GITEA_SERVER_URL }}'
+          CONFIG
+
+      - name: Publish Gitea release
+        uses: https://github.com/goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean --config ${{ runner.temp }}/goreleaser-gitea.yaml
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GITEA_API_URL: ${{ gitea.api_url }}
+          GITEA_SERVER_URL: ${{ gitea.server_url }}
+          GORELEASER_FORCE_TOKEN: gitea
