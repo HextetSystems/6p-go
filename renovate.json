@@ -1,0 +1,61 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard"
+  ],
+  "timezone": "UTC",
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "automerge": false,
+  "platformAutomerge": false,
+  "rebaseWhen": "conflicted",
+  "ignoreUnstable": true,
+  "pinDigests": true,
+  "enabledManagers": [
+    "gomod",
+    "github-actions",
+    "custom.regex"
+  ],
+  "major": {
+    "dependencyDashboardApproval": true
+  },
+  "customManagers": [
+    {
+      "description": "Tool versions annotated with a '# renovate:' comment (Makefile, workflows).",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^Makefile$/",
+        "/^\\.gitea/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>github-releases|go) depName=(?<depName>\\S+)\\n[^\\n]*?[:=] ?\\\"?(?<currentValue>[^\\\"\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\\\"?\\s*\\n"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep the Go directive and Go module updates aligned.",
+      "matchDatasources": [
+        "golang-version"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "groupName": "go toolchain",
+      "groupSlug": "go-toolchain"
+    },
+    {
+      "description": "Pin workflow actions by commit digest and update them together.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "pinDigests": true,
+      "groupName": "workflow actions",
+      "groupSlug": "workflow-actions"
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true
+  }
+}

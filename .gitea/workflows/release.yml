@@ -1,3 +1,5 @@
+# Gitea builds and publishes the release. GitHub receives a verified copy of
+# those exact assets; no branch or release binary is rebuilt.
 name: Release
 
 on:
@@ -5,18 +7,34 @@ on:
     tags:
       - "v*"
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
-  contents: write
+  contents: read
+
+env:
+  GITHUB_MIRROR_REPO: HextetSystems/6p-go
 
 jobs:
-  goreleaser:
+  release:
     runs-on: debian-13
     timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
     steps:
       - name: Check out repository
         uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve release commit
+        id: tag
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
         uses: https://github.com/actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -26,29 +44,45 @@ jobs:
           cache-dependency-path: go.mod
 
       - name: Validate
-        run: |
-          test -z "$(gofmt -l .)"
-          go mod tidy -diff
-          make check
+        run: make verify check govulncheck github-release-check
 
-      - name: Prepare Gitea GoReleaser configuration
-        run: |
-          cp .goreleaser.yaml "$RUNNER_TEMP/goreleaser-gitea.yaml"
-          cat >> "$RUNNER_TEMP/goreleaser-gitea.yaml" <<'CONFIG'
-
-          gitea_urls:
-            api: '{{ .Env.GITEA_API_URL }}'
-            download: '{{ .Env.GITEA_SERVER_URL }}'
-          CONFIG
-
-      - name: Publish Gitea release
+      - name: Run GoReleaser
         uses: https://github.com/goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
-          version: "~> v2"
-          args: release --clean --config ${{ runner.temp }}/goreleaser-gitea.yaml
+          # renovate: datasource=github-releases depName=goreleaser/goreleaser
+          version: v2.20.6
+          args: release --clean
         env:
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
           GITEA_API_URL: ${{ gitea.api_url }}
           GITEA_SERVER_URL: ${{ gitea.server_url }}
-          GORELEASER_FORCE_TOKEN: gitea
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+
+  github-release:
+    needs: release
+    runs-on: debian-13
+    timeout-minutes: 15
+    steps:
+      - name: Install publication tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl gh jq
+
+      - name: Check out repository
+        uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish verified Gitea assets to GitHub
+        env:
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ needs.release.outputs.commit }}
+          GITEA_API: ${{ gitea.api_url }}
+          GITEA_REPO: ${{ gitea.repository }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          : "${GH_TOKEN:?Actions secret GH_RELEASE_TOKEN is not set}"
+          scripts/publish-github-release.sh

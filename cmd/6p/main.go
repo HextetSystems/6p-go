@@ -18,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/HextetSystems/6p-go/internal/version"
 	"github.com/HextetSystems/6p-go/paster"
 )
 
@@ -50,6 +51,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		flags.PrintDefaults()
 	}
 	serverFlag := flags.String("server", server, "6paster server URL (or SIXPASTER_SERVER)")
+	showVersion := flags.Bool("version", false, "print version information and exit")
 	ttlFlag := flags.String("ttl", defaultTTL, "paste lifetime in seconds or as a Go duration")
 	truncate := truncateValue{limit: maximumBytes}
 	flags.Var(&truncate, "truncate", "truncate UTF-8 content to a byte limit (custom: --truncate=BYTES)")
@@ -58,6 +60,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			return 0
 		}
 		return 2
+	}
+	if *showVersion {
+		fmt.Fprint(stdout, version.Get().String())
+		return 0
 	}
 	if flags.NArg() > 1 {
 		fmt.Fprintln(stderr, "6p: expected at most one file")

@@ -2,7 +2,7 @@
 
 ## Install
 
-Go 1.27.3 or newer is required.
+Go 1.27.5 or newer is required.
 
 ```sh
 go install github.com/HextetSystems/6p-go/cmd/6p@latest
@@ -71,3 +71,9 @@ may occur. Truncation accepts UTF-8 text only; binary files, including images,
 can still be uploaded without this option. Custom limits must be at least 22
 bytes and must use the `=` form so a bare `--truncate` never consumes the
 following filename.
+
+## Version information
+
+Print the build version, commit, build time, and Go toolchain with
+`6p --version`. Release builds receive version metadata from GoReleaser; other
+builds fall back to Go's embedded build information and then `dev`/`unknown`.

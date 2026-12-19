@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/HextetSystems/6p-go/internal/version"
 )
 
 func TestParseTTL(t *testing.T) {
@@ -38,6 +40,20 @@ func TestParseTTL(t *testing.T) {
 				t.Fatalf("parseTTL(%q) = %s, %v", tt.value, got, err)
 			}
 		})
+	}
+}
+
+func TestRunVersion(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"--version"}, strings.NewReader("unused"), &stdout, &stderr, noEnvironment, nil)
+	if code != 0 {
+		t.Fatalf("run --version = %d, stderr=%q", code, stderr.String())
+	}
+	if got, want := stdout.String(), version.Get().String(); got != want {
+		t.Fatalf("version output = %q, want %q", got, want)
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("version wrote diagnostics: %q", stderr.String())
 	}
 }
 
