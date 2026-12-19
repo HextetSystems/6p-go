@@ -43,6 +43,11 @@ jobs:
           cache: true
           cache-dependency-path: go.mod
 
+      - name: Install release regression tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends jq
+
       - name: Validate
         run: make verify check govulncheck github-release-check
 

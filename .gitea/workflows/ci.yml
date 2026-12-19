@@ -38,6 +38,11 @@ jobs:
       - name: Build
         run: go build ./...
 
+      - name: Install release regression tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends jq
+
       - name: Run tests and vet
         run: make check
 
